@@ -1,5 +1,5 @@
 import { describeValue } from '../internal/describe-value.mjs'
-import { ignore, isPromise } from '../internal/promises.mjs'
+import { ignore } from '../internal/promises.mjs'
 import { isCustomResult } from '../responses/custom-result.mjs'
 import { isLazyBody } from '../responses/managed-body.mjs'
 import { isEndpointReply } from '../responses/reply.mjs'
@@ -18,16 +18,8 @@ import { validateSchema } from './validate-schema.mjs'
 import type { ResponseEncoder } from './response-encoder.mjs'
 
 /** A JSON result of what `schema` makes of `body`. */
-function validatedBody(
-  status: number,
-  schema: SchemaLike,
-  body: unknown,
-): MaybePromise<RouteResult> {
-  const result = validateSchema(schema, body, 'response')
-  if (isPromise(result)) {
-    return result.then((value) => ({ status, body: value, kind: 'json' }))
-  }
-  return { status, body: result, kind: 'json' }
+function validatedBody(status: number, schema: SchemaLike, body: unknown): RouteResult {
+  return { status, body: validateSchema(schema, body, 'response'), kind: 'json' }
 }
 
 function withBody(
@@ -35,7 +27,7 @@ function withBody(
   schema: SchemaLike | null | undefined,
   body: unknown,
   validate: boolean,
-): MaybePromise<RouteResult> {
+): RouteResult {
   if (schema === null) {
     return { status, body: undefined, kind: 'empty' }
   }
@@ -58,7 +50,7 @@ export function compileFinalizer(
   const { responses, errorSchema, responseSchema } = config
   const kind = config.response ?? 'json'
 
-  const fromReply = (value: { status: number; body: unknown }): MaybePromise<RouteResult> => {
+  const fromReply = (value: { status: number; body: unknown }): RouteResult => {
     const { status, body } = value
     if (responses !== undefined && Object.hasOwn(responses, status)) {
       return withBody(status, responses[status], body, validate)

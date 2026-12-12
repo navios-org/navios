@@ -142,24 +142,17 @@ describe('an HttpException with a status the endpoint declares', () => {
     )
   })
 
-  it('waits for an asynchronous schema', async () => {
+  it('refuses an asynchronous schema as a body that does not match', () => {
     const asynchronous = {
       404: z.object({ message: z.string().refine(async (value) => value === 'ok') }),
     }
-    const valid = setup(
+    const { execute, unhandled } = setup(
       { errorSchema: asynchronous },
-      fails(new HttpException(404, { message: 'ok', x: 1 })),
+      fails(new HttpException(404, { message: 'ok' })),
     )
-    expect(await valid.execute(input())).toMatchObject({ status: 404, sent: '{"message":"ok"}' })
-    const invalid = setup(
-      { errorSchema: asynchronous },
-      fails(new HttpException(404, { message: 'x' })),
-    )
-    expect(await invalid.execute(input())).toMatchObject({
-      status: 404,
-      body: { title: 'Not Found' },
-    })
-    expect(invalid.unhandled).toHaveLength(1)
+    expect(execute(input())).toMatchObject({ status: 404, body: { title: 'Not Found' } })
+    expect(unhandled).toHaveLength(1)
+    expect(String((unhandled[0] as Error).cause)).toContain('validates asynchronously')
   })
 })
 

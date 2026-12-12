@@ -195,12 +195,12 @@ export class ErrorPipeline {
     return isPromise(mapped) ? mapped.then(settle, refuse) : settle(mapped)
   }
 
-  /** The built-in mapping. Asynchronous only for an error body the endpoint declares. */
+  /** The built-in mapping. */
   private builtIn(
     error: unknown,
     at: ErrorSite | null,
     config: RouteEndpointConfig | null,
-  ): MaybePromise<RouteResult> {
+  ): RouteResult {
     try {
       if (error instanceof HttpException) {
         const { statusCode, response } = error
@@ -239,7 +239,7 @@ export class ErrorPipeline {
     { statusCode, response }: HttpException,
     at: ErrorSite | null,
     config: RouteEndpointConfig,
-  ): MaybePromise<RouteResult> {
+  ): RouteResult {
     const accept = (body: unknown): RouteResult => ({ status: statusCode, body, kind: 'json' })
     // The status was chosen on purpose, so it stays.
     const refuse = (mismatch: unknown): RouteResult => {
@@ -254,8 +254,7 @@ export class ErrorPipeline {
       return problem(statusCode)
     }
     try {
-      const body = validateSchema(config.errorSchema![statusCode], response, 'response')
-      return isPromise(body) ? body.then(accept, refuse) : accept(body)
+      return accept(validateSchema(config.errorSchema![statusCode], response, 'response'))
     } catch (mismatch) {
       return refuse(mismatch)
     }

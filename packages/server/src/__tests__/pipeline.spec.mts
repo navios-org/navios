@@ -40,12 +40,44 @@ describe('validateSchema', () => {
     }
   })
 
-  it('returns a promise only for an asynchronous schema', async () => {
+  it('throws ResponseValidationError for a response', () => {
+    expect(() => validateSchema(z.number(), 'x', 'response')).toThrow(ResponseValidationError)
+  })
+
+  it('refuses a zod schema with an asynchronous check, whatever it would find', () => {
     const schema = z.string().refine(async (value) => value.length > 1)
-    const result = validateSchema(schema, 'ok', 'body')
-    expect(result).toBeInstanceOf(Promise)
-    expect(await result).toBe('ok')
-    await expect(validateSchema(schema, 'x', 'body')).rejects.toBeInstanceOf(ValidationError)
+    for (const value of ['ok', 'x']) {
+      const refuse = () => validateSchema(schema, value, 'body')
+      expect(refuse).toThrow('The schema of the body validates asynchronously')
+      expect(refuse).not.toThrow(ValidationError)
+    }
+  })
+
+  it('refuses a schema of another library that returns a promise or a thenable', () => {
+    const returning = (result: unknown) =>
+      ({ '~standard': { version: 1, vendor: 'test', validate: () => result } }) as never
+    for (const result of [Promise.resolve({ value: 1 }), thenable({ value: 1 })]) {
+      expect(() => validateSchema(returning(result), 1, 'query')).toThrow(
+        'The schema of the query validates asynchronously',
+      )
+    }
+  })
+
+  it('leaves no unhandled rejection when the refused validation fails', async () => {
+    const unhandled: unknown[] = []
+    const record = (reason: unknown) => unhandled.push(reason)
+    process.on('unhandledRejection', record)
+    const schema = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: () => Promise.reject(new Error('down')),
+      },
+    } as never
+    expect(() => validateSchema(schema, 1, 'body')).toThrow('validates asynchronously')
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    process.off('unhandledRejection', record)
+    expect(unhandled).toEqual([])
   })
 })
 
@@ -718,7 +750,7 @@ describe('compileRoute: thenables that are not native promises', () => {
     expect(await execute(input())).toMatchObject({ status: 202, headers: { 'x-seen': 'yes' } })
   })
 
-  it('awaits a schema that validates with a thenable', async () => {
+  it('refuses a schema that validates with a thenable', async () => {
     const schema = {
       '~standard': {
         version: 1 as const,
@@ -726,8 +758,9 @@ describe('compileRoute: thenables that are not native promises', () => {
         validate: () => thenable({ issues: [{ message: 'never valid' }] }),
       },
     }
-    const { execute } = setup({ method: 'POST', requestSchema: schema }, () => 'ok')
-    expect((await execute(input({ body: () => ({}) }))).status).toBe(400)
+    const { execute, unhandled } = setup({ method: 'POST', requestSchema: schema }, () => 'ok')
+    expect((await execute(input({ body: () => ({}) }))).status).toBe(500)
+    expect(String(unhandled[0])).toContain('The schema of the body validates asynchronously')
   })
 
   it('awaits an error mapper thenable', async () => {
