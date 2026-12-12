@@ -209,6 +209,8 @@ Headers and cookies are validated only when a declaration's `config` carries a `
 
 Response validation can be switched off with the [`validateResponses`](/docs/server/essentials/application#options) application option.
 
+**Schemas validate synchronously.** A schema that returns a promise, such as a Zod schema with an `async` refinement or transform, is refused: the request is answered with a 500 and the error is logged. A check that has to wait for a database or another service belongs in a [guard](/docs/server/essentials/guards-and-interceptors) or in the handler, where the container and the request are at hand.
+
 ## Controller options
 
 Guards, interceptors and attributes can be attached to a whole controller or to one handler.

@@ -27,14 +27,8 @@ function store(
   schema: SchemaLike,
   value: unknown,
   source: ValidationSource,
-): void | Promise<void> {
-  const result = validateSchema(schema, value, source)
-  if (isPromise(result)) {
-    return result.then((settled) => {
-      target[key] = settled
-    })
-  }
-  target[key] = result
+): void {
+  target[key] = validateSchema(schema, value, source)
 }
 
 function validated(
@@ -152,10 +146,7 @@ export function compileParams(
   return (input, ctx) => {
     const target: Record<string, unknown> = {}
     if (cookiesSchema) {
-      const pending = store(target, 'cookies', cookiesSchema, ctx.cookies.all(), 'cookies')
-      if (pending !== undefined) {
-        return pending.then(() => runSteps(steps, 0, target, input, ctx))
-      }
+      store(target, 'cookies', cookiesSchema, ctx.cookies.all(), 'cookies')
     }
     return runSteps(steps, 0, target, input, ctx)
   }

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.0.0-alpha.2] - Unreleased
 
+### Breaking
+
+- **A schema validates synchronously.** One that returns a promise (a zod schema with an `async` refinement or transform, an asynchronous schema of another library) is refused with an error, a 500, for every value that reaches the asynchronous check; it was awaited. A check that has to wait, for a database or another service, belongs in a guard or in the handler, which have the container and the request. This holds for the params, query, headers, cookies and body of a request, for `responseSchema`, `responses` and `errorSchema`, as it did for the payload of `sse()`.
+
 ### Added
 
 - A rest param takes the rest of a path: `url: '/files/$path*'` matches `/files/a` and `/files/a/b/c`, with `urlParams.path` holding `'a/b/c'`, each segment decoded. It is the last segment of a path, matches one segment or more and no empty or dot segment, and loses to fixed text and to a url param at the first segment where two routes differ. Every adapter serves it, and `app.inject()` and the test client match it the same way.
@@ -17,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Returning a `Response` from a `stream`, `blob` or `text` endpoint was an error answered with 500. It is now sent.
+- A zod object schema that holds a refinement, a transform or a codec is validated by zod's compiled parser, as one without them is. The server ran it the slower way, to be ready for a promise.
 
 ## [2.0.0-alpha.1] - 2026-11-27
 
